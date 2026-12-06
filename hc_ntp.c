@@ -433,12 +433,12 @@ static void hc_ntp_broadcastmsg (const ntpHeaderV3 *head,
     //
     if ((sender == hc_ntp_status_db->source) &&
         (!hc_ntp_switching_era (receive->tv_sec))) {
-        hc_clock_synchronize
-            (&(hc_ntp_status_db->pool[sender].origin), receive, 0);
-        hc_ntp_status_db->stratum = hc_ntp_status_db->pool[sender].stratum + 1;
+        struct hc_ntp_server *pool = hc_ntp_status_db->pool + sender;
+        hc_ntp_status_db->stratum = pool->stratum + 1;
+        hc_clock_synchronize (&(pool->origin),
+                              receive, 0, hc_ntp_status_db->stratum);
         if (hc_debug_enabled())
-            printf ("Using time from NTP server %s\n",
-                    hc_ntp_status_db->pool[sender].name);
+            printf ("Using time from NTP server %s\n", pool->name);
     }
 }
 

@@ -40,7 +40,8 @@
  *      -drift          Print the measured drift (debug)
  *
  * void hc_clock_synchronize(const struct timeval *source,
- *                           const struct timeval *local, int latency);
+ *                           const struct timeval *local,
+ *                           int latency, int stratum);
  *
  *    Called to synchronize the local time based on a source clock.
  *    The local time parameter represents an estimate of the exact moment
@@ -49,6 +50,12 @@
  *    time was sampled at the source and the moment when it was received
  *    by this machine. This function calculates a drift between the two
  *    times and corrects the local time if needed.
+ *
+ *    The stratum parameter is the _local_ stratum level for this server.
+ *    A local GPS source is stratum 1. Using a NTP server at stratum N
+ *    make the local stratum N+1. This represents a measure of the quality
+ *    (accuracy) of the time source, which triggers a faster synchronization
+ *    when the quality of the source increases.
  *
  * int hc_clock_synchronized (void)
  *
@@ -76,6 +83,7 @@
 #define HC_CLOCK_LEARNING_PERIOD 10
 
 static int neverSynchronized = 1;
+static int BestStratum = 0; // Lower is best, 0 means none
 static int clockShowDrift = 0;
 
 // Allocate enough spaces in the metrics table for 6 minutes worth of data,
@@ -228,7 +236,8 @@ static void hc_clock_cleanup_metrics (time_t now) {
 }
 
 void hc_clock_synchronize(const struct timeval *source,
-                          const struct timeval *local, int latency) {
+                          const struct timeval *local,
+                          int latency, int stratum) {
 
     static int CallPeriod = 0;
     static int CallCount = 0;
@@ -297,7 +306,12 @@ void hc_clock_synchronize(const struct timeval *source,
         }
     }
 
-    if (neverSynchronized || absdrift >= 10000) {
+    if ((BestStratum == 0) || (stratum < BestStratum)) {
+        BestStratum = stratum;
+        neverSynchronized = 1; // At least, never at that quality level.
+    }
+
+    if (neverSynchronized || absdrift >= 5000) {
         // Too much of a difference: force system time.
         hc_clock_metrics_db[now%HC_CLOCK_METRICS_DEPTH].adjust += 1;
         hc_clock_force (source, local, latency);

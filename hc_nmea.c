@@ -591,9 +591,9 @@ int hc_nmea_process (const struct timeval *received) {
             struct timeval gmt;
             if (hc_nmea_gettime(&gmt)) {
                 if (gpsUseBurst)
-                   hc_clock_synchronize (&gmt, &bursttiming, gpsLatency);
+                   hc_clock_synchronize (&gmt, &bursttiming, gpsLatency, 1);
                 else
-                   hc_clock_synchronize (&gmt, &timing, gpsLatency);
+                   hc_clock_synchronize (&gmt, &timing, gpsLatency, 1);
                 flags = 0;
             }
         }
