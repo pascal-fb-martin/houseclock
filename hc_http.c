@@ -49,6 +49,7 @@
 #include "echttp_cors.h"
 #include "echttp_static.h"
 #include "houseportalclient.h"
+#include "housediscover.h"
 #include "housecapture.h"
 #include "houselog.h"
 #include "houselog_storage.h"
@@ -650,6 +651,7 @@ void hc_http (int argc, const char **argv) {
             HouseMetricsStoreEnabled = 0;
     }
 
+    housediscover_initialize (argc, argv);
     houselog_initialize ("ntp", argc, argv);
     hc_metrics_initialize (argc, argv);
     housecapture_initialize ("/ntp", argc, argv);
