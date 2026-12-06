@@ -8,10 +8,12 @@ HAPP=houseclock
 case $1 in
     remove)
         systemctl daemon-reload
+        /usr/bin/udevadm control --reload-rules && /usr/bin/udevadm trigger
         ;;
     purge)
         systemctl daemon-reload
         rm -f /etc/default/$HAPP
+        /usr/bin/udevadm control --reload-rules && /usr/bin/udevadm trigger
         ;;
 esac
 

@@ -78,11 +78,13 @@ install-runtime: install-preamble
 	touch $(DESTDIR)/etc/default/houseclock
 
 install-app: install-ui install-rules install-runtime
+	if [ "x$(DESTDIR)" = "x" ] ; then /usr/bin/udevadm control --reload-rules && /usr/bin/udevadm trigger ; fi
 
 uninstall-app:
 	rm -rf $(DESTDIR)$(SHARE)/public/ntp
 	rm -f $(DESTDIR)$(prefix)/bin/houseclock
 	rm -f $(DESTDIR)/etc/udev/rules.d/99-USB-GPS.rules
+	if [ "x$(DESTDIR)" = "x" ] ; then /usr/bin/udevadm control --reload-rules && /usr/bin/udevadm trigger ; fi
 
 purge-app:
 

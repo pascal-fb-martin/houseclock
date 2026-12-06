@@ -18,6 +18,8 @@ Why not use gpsd and ntpd? These are designed for PPS, which is not supported by
 
 PPS is not necessary for most people: 1/10 second accuracy is more than enough for home use cases and most USB GPS receivers send the GPS fix within a few milliseconds anyway. On the flip side, the GPS receiver likely introduces a calculation latency, which might be variable. PPS is only needed with a slow GPS connection, or when really high accuracy is required, typically for scientific purpose..
 
+If you have a slow GPS connection (e.g. serial port), using the -burst option may improve the time synchronization accuracy. GPS position data is sent as a periodic burst of NMEA sentences (i.e. packets): the GPS receiver calculates the time and position, then sends all its data as fast as the connection allows. Then it "waits" for the next second's calculation. The NMEA data will appear as a burst of sentences followed by a silence, then another burst, etc. HouseClock detects the start time of a burst based on timing (silence) and use that time as its local reference for synchronization. This eliminates most of the errors caused by the transmission lag. The downside is that this mechanism depends on measuring timing.. This option is not useful with a USB connection, as the transmission time is then small compared to other lags: calculation time of the receiver, USB traffic-induced random latency and local computer latency.
+
 Unless debug mode was explicitly enabled, this software does not produce any traditional log (periodic log could trash a SD card or eMMC storage), however its status is easily accessible through a Web interface. The web interface provides both the current time and GPS information, and an history of events that covers interactions with time providers and clients.
 
 ## Accuracy
@@ -39,7 +41,7 @@ Tests show random variations that remain within a -20ms to 20ms range. The test 
 During that test, the Raspberry Pi clock experienced an averag drift of about 2ms to 4ms every 10 seconds, resulting into a cycle of adjustment every minute or so (adjust the clock down for about 30s, then let the clock drift for another 30s).
 
 > [!CAUTION]
-> if another time synchronization service is running, then the time delta may sometimes jump in the -50ms to 50ms range. To avoid this, the make install target detects and disables systemd-timesyncd, chrony and ntpd.
+> if another time synchronization service is running, then the time delta may sometimes jump in the -50ms to 50ms range. To avoid this, the make install target detects and disables other known systemd time synchronization services like ntpd or chrony, while the debian package replaces any time-daemon package.
 
 ## Server Mode
 
@@ -61,9 +63,17 @@ In client mode, and while synchronized to a NTP broadcast server, the software a
 * make
 * sudo make install
 
-This installs HouseClock as a service (for Debian's systemd) and starts it. This also uninstalls any package that provides `time-daemon`, like `ntpd`, `chrony` or `systemd-timesyncd`.
+This installs HouseClock as a service (for Debian's systemd) and starts it. This also uninstall ntpd or chrony, if present. Be careful that your system may run systemd-timesync: this must be uninstalled manually.
 
-If a GPS device was plugged in any USB port, you now need to unplug it and then plug it back in. This is because HouseClock installs its own udev rules, and these are applied when a new device is plugged in.
+This installation forces a udev trigger: existing GPS devices will be detected automatically according to the HouseClock rules.
+
+Alternatively, HouseClock may be built as a debian package and installed using dpkg (on Debian):
+
+* Go through the installation step above, up to and including "make".
+* make debian-package.
+* sudo dpkg -i build/houseclock_*.deb
+
+This method uninstalls any package that provides `time-daemon`, like `ntpd`, `chrony`, `systemd-timesyncd` and others.
 
 ## Configuration
 
