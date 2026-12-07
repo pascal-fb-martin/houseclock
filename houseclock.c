@@ -33,6 +33,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 #include <stdio.h>
 #include <fcntl.h>
@@ -167,6 +168,7 @@ int main (int argc, const char **argv) {
     for (;;) {
         struct timeval now;
         struct timeval timeout;
+        struct timespec timestamp; // Not sensitive to synchronization
         fd_set readset;
 
         FD_ZERO(&readset);
@@ -184,7 +186,11 @@ int main (int argc, const char **argv) {
         timeout.tv_usec = 0;
         count = select(maxfd+1, &readset, NULL, NULL, &timeout);
 
-        if(gettimeofday(&now, NULL)) {
+        if (clock_gettime(CLOCK_MONOTONIC_RAW, &timestamp)) {
+             printf ("[%s %d] clock_gettime() error: %s\n",
+                     __FILE__, __LINE__, strerror(errno));
+        }
+        if (gettimeofday(&now, NULL)) {
              printf ("[%s %d] gettimeofday() error: %s\n",
                      __FILE__, __LINE__, strerror(errno));
         }
@@ -192,7 +198,7 @@ int main (int argc, const char **argv) {
         if (count >= 0) {
             if (gpstty > 0) {
                 if (FD_ISSET(gpstty, &readset)) {
-                   gpstty = hc_nmea_process (&now);
+                   gpstty = hc_nmea_process (&now, &timestamp);
                 }
             }
             if (ntpsocket) {

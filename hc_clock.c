@@ -85,6 +85,7 @@
 static int neverSynchronized = 1;
 static int BestStratum = 0; // Lower is best, 0 means none
 static int clockShowDrift = 0;
+static int driftForce = 0;
 
 // Allocate enough spaces in the metrics table for 6 minutes worth of data,
 // which allows some time to gather the previous 5 minutes statistics.
@@ -98,9 +99,10 @@ static hc_clock_metrics *hc_clock_metrics_db = 0;
 const char *hc_clock_help (int level) {
 
     static const char *clockHelp[] = {
-        " [-drift] [-precision=N]",
-        "-drift        Print the measured drift (test mode).",
-        "-precision=N: precision of the time synchronization in milliseconds.",
+        " [-drift] [-drift-force=N] [-precision=N]",
+        "-drift:         Print the measured drift (test mode).",
+        "-drift-force=N: Minimum drift at which time is forcefully set.",
+        "-precision=N:   precision of the time synchronization (milliseconds).",
         NULL
     };
     return clockHelp[level];
@@ -119,13 +121,16 @@ void hc_clock_initialize (int argc, const char **argv) {
     int i;
     int precision;
     const char *precision_option = "10"; // ms
+    const char *driftforce_option = "5000"; // ms
 
     clockShowDrift = 0;
 
     for (i = 1; i < argc; ++i) {
         echttp_option_match ("-precision=", argv[i], &precision_option);
+        echttp_option_match ("-drift-force=", argv[i], &driftforce_option);
         clockShowDrift |= echttp_option_present ("-drift", argv[i]);
     }
+    driftForce = atoi(driftforce_option);
     precision = atoi(precision_option);
 
     i = hc_db_new (HC_CLOCK_METRICS,
@@ -311,7 +316,7 @@ void hc_clock_synchronize(const struct timeval *source,
         neverSynchronized = 1; // At least, never at that quality level.
     }
 
-    if (neverSynchronized || absdrift >= 5000) {
+    if (neverSynchronized || absdrift >= driftForce) {
         // Too much of a difference: force system time.
         hc_clock_metrics_db[now%HC_CLOCK_METRICS_DEPTH].adjust += 1;
         hc_clock_force (source, local, latency);

@@ -35,7 +35,8 @@
  * using the GPS time.
  *
  * The module determines the first sentence of a fix cycle as the first
- * sentence in the first data received after a 500ms silence interval.
+ * sentence in the first data received after a silence longer than
+ * the burst gap.
  *
  * The transmission speed is estimated based on the average transmission time
  * of all subsequent blocks of data within a fix cycle. The initial speed
@@ -98,11 +99,15 @@
  *
  *    Return the file descriptor to listen to, or else -1 (no device).
  *
- * int hc_nmea_process (const struct timeval *received)
+ * int hc_nmea_process (const struct timeval *received,
+ *                      const struct timespec *timestamp);
  *
  *    Called when new data is available, with the best know receive time,
  *    typically when the application was notified that data is available.
  *    This time will be associated with the last received byte.
+ *
+ *    The timestamp value represents a clock not sensitive to synchronization
+ *    adjustments and can be used to calculate intervals.
  *
  * void hc_nmea_periodic (const struct timeval *now);
  *
@@ -164,6 +169,7 @@ static const char *gpsDevice = 0;
 static int gpsUseDefaultTty = 0;
 static int gpsTty = -1;
 
+static int gpsBurstGap = 0;
 static int gpsUseBurst = 0;
 static int gpsPrivacy = 0;
 static int gpsShowNmea = 0;
@@ -176,12 +182,13 @@ static hc_nmea_status *hc_nmea_status_db = 0;
 const char *hc_nmea_help (int level) {
 
     static const char *nmeaHelp[] = {
-        " [-gps=DEV] [-baud=N] [-latency=N] [-burst] [-privacy]",
+        " [-gps=DEV] [-baud=N] [-latency=N] [-burst] [-privacy] [-burst-gap=N]",
         "-gps=DEV:     device from which to read the NMEA data (/dev/ttyACM0).",
         "-latency=N:   delay between the GPS fix and the 1st NMEA sentence (70).",
         "-baud=N:      GPS device's baud speed (default: use OS default).",
         "-show-nmea:   trace NMEA sentences.",
         "-burst:       Use burst start as the GPS timing reference",
+        "-burst-gap=N: Minimal amount of silence time to indicate a new burst",
         "-privacy:     do not export location",
         NULL
     };
@@ -209,19 +216,23 @@ void hc_nmea_initialize (int argc, const char **argv) {
     int i;
     const char *latency_option = "70";
     const char *speed_option = "0";
+    const char *gap_option = "500";
 
     gpsDevice = 0;
     gpsUseBurst = 0;
+    gpsPrivacy = 0;
     gpsUseDefaultTty = 0;
 
     for (i = 1; i < argc; ++i) {
         echttp_option_match ("-gps=", argv[i], &gpsDevice);
         echttp_option_match ("-baud=", argv[i], &speed_option);
         echttp_option_match ("-latency=", argv[i], &latency_option);
+        echttp_option_match ("-burst-gap=", argv[i], &gap_option);
         if (echttp_option_present ("-burst", argv[i])) gpsUseBurst = 1;
         if (echttp_option_present ("-privacy", argv[i])) gpsPrivacy = 1;
         if (echttp_option_present ("-show-nmea", argv[i])) gpsShowNmea = 1;
     }
+    gpsBurstGap = atoi(gap_option);
     gpsLatency = atoi(latency_option);
     gpsSpeed = atoi(speed_option);
 
@@ -485,7 +496,8 @@ static void hc_nmea_timing (const struct timeval *received,
     }
 }
                             
-int hc_nmea_process (const struct timeval *received) {
+int hc_nmea_process (const struct timeval *received,
+                     const struct timespec *timestamp) {
 
     // gpsTotal and gpsDuration are used to estimate the NMEA data's
     // transfer speed. They represent accumulated statistics that are never
@@ -500,12 +512,12 @@ int hc_nmea_process (const struct timeval *received) {
     //
     static int64_t gpsTotal = 0;
     static int64_t gpsDuration = 0;
-    static struct timeval previous;
     static struct timeval bursttiming;
+    static struct timespec previous = {0};
 
     static int flags = 0;
 
-    time_t interval;
+    time_t interval = 0;
     int speed;
     int i, leftover;
     ssize_t length;
@@ -521,18 +533,20 @@ int hc_nmea_process (const struct timeval *received) {
     }
     gpsCount += length;
 
-    // Calculate timing.
+    // Calculate transmission timing.
     //
-    interval = (received->tv_usec - previous.tv_usec) / 1000 +
-               (received->tv_sec - previous.tv_sec) * 1000;
+    if (previous.tv_sec > 0) {
+        interval = (timestamp->tv_nsec - previous.tv_nsec) / 1000000 +
+                   (timestamp->tv_sec  - previous.tv_sec) * 1000;
 
-    if (interval < 300) {
-        if (gpsTotal > 1000000) {
-            gpsTotal /= 2;
-            gpsDuration /= 2;
+        if (interval < 300) {
+            if (gpsTotal > 1000000) {
+                gpsTotal /= 2;
+                gpsDuration /= 2;
+            }
+            gpsTotal += length;
+            gpsDuration += interval;
         }
-        gpsTotal += length;
-        gpsDuration += interval;
     }
 
     if (gpsDuration > 0) {
@@ -546,7 +560,7 @@ int hc_nmea_process (const struct timeval *received) {
         speed = 115000; // Arbitrary speed at the beginning.
     }
 
-    if (previous.tv_usec > 0 && interval > 500) {
+    if (interval > gpsBurstGap) {
         hc_nmea_timing (received, &bursttiming, speed, gpsCount);
         if (gpsShowNmea) {
             printf ("Data received at %lld.%03d, burst started at %lld.%03d\n",
@@ -559,7 +573,7 @@ int hc_nmea_process (const struct timeval *received) {
         hc_nmea_status_db->gpsdate[0] = hc_nmea_status_db->gpstime[0] = 0;
         flags = GPSFLAGS_NEWBURST;
     }
-    previous = *received;
+    previous = *timestamp;
 
     // Analyze the NMEA data we have accumulated.
     //
