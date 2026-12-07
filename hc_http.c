@@ -600,7 +600,7 @@ static void hc_background (int fd, int mode) {
                 const char *action;
                 int flags = nmea_db->history[cursor].flags;
                 if (flags & GPSFLAGS_LATEBURST) action = "LATE";
-                else if (flags & GPSFLAGS_NEWFIX) action = "NEW TIME";
+                else if (flags & GPSFLAGS_NEWFIX) action = "TIME";
                 else if (flags & GPSFLAGS_NEWBURST) action = "START";
                 else action = "DATA";
                 housecapture_record_timed (&(nmea_db->timestamp),
