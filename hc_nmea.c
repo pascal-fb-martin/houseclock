@@ -591,8 +591,8 @@ int hc_nmea_process (const struct timeval *received,
 
         if (gpsShowNmea) {
             printf ("%lld.%03d: %s\n",
-                    (long long)(timing.tv_sec),
-                    (int)(timing.tv_usec/1000), gpsBuffer+start);
+                    (long long)(timestamp->tv_sec),
+                    (int)(timestamp->tv_nsec/1000000), gpsBuffer+start);
         }
 
         hc_nmea_record (gpsBuffer+start, &timing);
@@ -604,6 +604,9 @@ int hc_nmea_process (const struct timeval *received,
         if (hc_nmea_ready(flags)) {
             struct timeval gmt;
             if (hc_nmea_gettime(&gmt)) {
+                if (gpsShowNmea) printf ("Synchronizing on date/time %s %s\n",
+                                         hc_nmea_status_db->gpsdate,
+                                         hc_nmea_status_db->gpstime);
                 if (gpsUseBurst)
                    hc_clock_synchronize (&gmt, &bursttiming, gpsLatency, 1);
                 else
