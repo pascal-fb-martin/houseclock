@@ -300,8 +300,9 @@ void hc_clock_synchronize(const struct timeval *source,
 
     if (clockShowDrift || hc_test_mode()) {
         if (absdrift > hc_clock_status_db->precision)
-            printf ("[%d] drift %8.3f\n",
-                    (int)(local->tv_sec%HC_CLOCK_METRICS_DEPTH), drift/1000.0);
+            printf ("Detected drift %lld ms at %lld.%03d\n",
+                    (long long)drift,
+                    (long long)(local->tv_sec), (int)(local->tv_usec)/1000);
         if (hc_test_mode()) {
             if (absdrift < hc_clock_status_db->precision) {
                 hc_clock_status_db->synchronized = 1;
@@ -353,14 +354,14 @@ void hc_clock_synchronize(const struct timeval *source,
         // by a small difference: adjust the time progressively.
         //
         if (clockShowDrift)
-            printf ("Average drift: %lld ms\n", (long long)drift);
+            printf ("Adjust on average drift %lld ms\n", (long long)drift);
         DEBUG {
             printf ("Time adjust at %lld.%03d (local), drift=%lld ms\n",
                     (long long)(local->tv_sec),
                     (int)(local->tv_usec/1000), (long long)drift);
         }
         if (absdrift > 50 * hc_clock_status_db->precision) {
-            DEBUG printf ("Synchronization was lost.\n");
+            if (clockShowDrift) printf ("Synchronization was lost.\n");
             hc_clock_status_db->synchronized = 0; // Lost it, for now.
         }
         hc_clock_metrics_db[now%HC_CLOCK_METRICS_DEPTH].adjust += 1;
