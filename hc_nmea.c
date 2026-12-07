@@ -475,9 +475,10 @@ static int hc_nmea_decode (char *sentence) {
 static int hc_nmea_ready (int flags) {
 
     if (gpsShowNmea && flags) {
-        printf ("(%s fix, %s burst)\n",
+        printf ("(%s fix, %s burst%s)\n",
                 (flags & GPSFLAGS_NEWFIX) ? "new" : "old",
-                (flags & GPSFLAGS_NEWBURST) ? "new" : "old");
+                (flags & GPSFLAGS_NEWBURST) ? "new" : "old",
+                (flags & GPSFLAGS_LATEBURST) ? ", late" : "");
     }
     return (flags == GPSFLAGS_NEWFIX+GPSFLAGS_NEWBURST);
 }
@@ -563,13 +564,21 @@ int hc_nmea_process (const struct timeval *received,
     if (interval > gpsBurstGap) {
         hc_nmea_timing (received, &bursttiming, speed, gpsCount);
         if (gpsShowNmea) {
-            printf ("New burst started at %lld.%03d\n",
+            printf ("New burst started at %lld.%03d after %lld gap\n",
                      (long long)(bursttiming.tv_sec),
-                     (int)(bursttiming.tv_usec/1000));
+                     (int)(bursttiming.tv_usec/1000), (long long)interval);
         }
         // Whatever GPS time we got before is now old.
         hc_nmea_status_db->gpsdate[0] = hc_nmea_status_db->gpstime[0] = 0;
         flags = GPSFLAGS_NEWBURST;
+        if (interval >= 1100) { // More than 1s: accept small hiccups.
+            // New GPS position data is supposed to arrive every second.
+            // That upcoming burst is late, and this is bad for time
+            // synchronization: Ignore that burst. We will catch up
+            // on the next one.
+            if (gpsShowNmea) printf ("Ignore late burst\n");
+            flags |= GPSFLAGS_LATEBURST;
+        }
     }
     previous = *timestamp;
 

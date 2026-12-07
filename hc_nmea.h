@@ -38,6 +38,7 @@ int  hc_nmea_active (void);
 
 #define GPSFLAGS_NEWFIX    1
 #define GPSFLAGS_NEWBURST  2
+#define GPSFLAGS_LATEBURST 3
 
 typedef struct {
     char sentence[HC_NMEA_MAX_SENTENCE];
