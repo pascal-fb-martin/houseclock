@@ -299,8 +299,9 @@ void hc_clock_synchronize(const struct timeval *source,
     hc_clock_status_db->drift = (int)drift;
 
     if (clockShowDrift || hc_test_mode()) {
-        printf ("[%d] %8.3f\n",
-                (int)(local->tv_sec%HC_CLOCK_METRICS_DEPTH), drift/1000.0);
+        if (absdrift > hc_clock_status_db->precision)
+            printf ("[%d] drift %8.3f\n",
+                    (int)(local->tv_sec%HC_CLOCK_METRICS_DEPTH), drift/1000.0);
         if (hc_test_mode()) {
             if (absdrift < hc_clock_status_db->precision) {
                 hc_clock_status_db->synchronized = 1;
@@ -318,6 +319,8 @@ void hc_clock_synchronize(const struct timeval *source,
 
     if (neverSynchronized || absdrift >= driftForce) {
         // Too much of a difference: force system time.
+        if (clockShowDrift)
+            printf ("Force immediate synchronization.\n");
         hc_clock_metrics_db[now%HC_CLOCK_METRICS_DEPTH].adjust += 1;
         hc_clock_force (source, local, latency);
         hc_clock_start_learning(source);
@@ -341,8 +344,6 @@ void hc_clock_synchronize(const struct timeval *source,
     drift = hc_clock_status_db->accumulator / hc_clock_status_db->count;
     absdrift = (drift < 0)? (0 - drift) : drift;
     hc_clock_status_db->avgdrift = (int)drift;
-    if (clockShowDrift)
-        printf ("Average drift: %lld ms\n", (long long)drift);
 
     if (absdrift < hc_clock_status_db->precision) {
         DEBUG printf ("Clock is synchronized.\n");
@@ -351,6 +352,8 @@ void hc_clock_synchronize(const struct timeval *source,
         // Source and local system time have drifted apart
         // by a small difference: adjust the time progressively.
         //
+        if (clockShowDrift)
+            printf ("Average drift: %lld ms\n", (long long)drift);
         DEBUG {
             printf ("Time adjust at %lld.%03d (local), drift=%lld ms\n",
                     (long long)(local->tv_sec),
