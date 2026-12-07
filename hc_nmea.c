@@ -564,7 +564,7 @@ int hc_nmea_process (const struct timeval *received,
     if (interval > gpsBurstGap) {
         hc_nmea_timing (received, &bursttiming, speed, gpsCount);
         if (gpsShowNmea) {
-            printf ("New burst started at %lld.%03d after %lld gap\n",
+            printf ("New burst started at %lld.%03d after %lld ms gap\n",
                      (long long)(bursttiming.tv_sec),
                      (int)(bursttiming.tv_usec/1000), (long long)interval);
         }
