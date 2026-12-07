@@ -440,8 +440,10 @@ static int hc_nmea_decode (char *sentence) {
             char fix = fields[6][0];
             int  sats = atoi(fields[7]);
             if (fix >= '1' && fix <= '5' && sats >= 3) {
-                newfix = hc_nmea_isnew(fields[1], gpsTime);
-                if (newfix) hc_nmea_store_position (fields+2);
+                if (hc_nmea_isnew(fields[1], gpsTime)) {
+                    hc_nmea_store_position (fields+2);
+                    newfix = (gpsDate[0] != 0);
+                }
             } else {
                 hc_nmea_status_db->fix = 0;
             }
@@ -452,8 +454,10 @@ static int hc_nmea_decode (char *sentence) {
         // GPGLL,lat,N|S,long,E|W,time,A|V,A|D|E|N|S
         if (count > 7) {
             if (hc_nmea_valid (fields[6], fields[7])) {
-                newfix = hc_nmea_isnew(fields[5], gpsTime);
-                if (newfix) hc_nmea_store_position (fields+1);
+                if (hc_nmea_isnew(fields[5], gpsTime)) {
+                    hc_nmea_store_position (fields+1);
+                    newfix = (gpsDate[0] != 0);
+                }
             } else {
                 hc_nmea_status_db->fix = 0;
             }
