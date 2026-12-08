@@ -598,19 +598,20 @@ static void hc_background (int fd, int mode) {
         while (cursor != nmea_db->gpsproducer) {
             if (housecapture_active (NMEACapture)) {
                 const char *action;
-                int flags = nmea_db->history[cursor].flags;
+                gpsSentence *decoded = nmea_db->history + cursor;
+                int flags = decoded->flags;
                 if (flags & GPSFLAGS_LATEBURST) action = "LATE";
                 else if (flags == GPSFLAGS_NEWFIX+GPSFLAGS_NEWBURST)
                    action = "SYNC";
                 else if (flags & GPSFLAGS_NEWFIX) action = "TIME";
                 else if (flags & GPSFLAGS_NEWBURST) action = "START";
                 else action = "DATA";
-                housecapture_record_timed (&(nmea_db->timestamp),
+                housecapture_record_timed (&(decoded->timing),
                                            NMEACapture,
                                            nmea_db->gpsdevice,
                                            action,
                                            "%s",
-                                           nmea_db->history[cursor].sentence);
+                                           decoded->sentence);
             }
             cursor += 1;
             if (cursor >= HC_NMEA_DEPTH) cursor = 0;
