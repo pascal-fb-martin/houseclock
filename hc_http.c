@@ -437,6 +437,7 @@ static void hc_background (int fd, int mode) {
     static time_t LastActivityCheck = 0;
     static time_t LastDriftCheck = 0;
     static int    LastSyncStatus = 0;
+    static char   LastSyncSource[sizeof(clock_db->name)] = {0};
 
     time_t now = time(0);
 
@@ -536,7 +537,8 @@ static void hc_background (int fd, int mode) {
             server->logged = 1;
         }
         if (hc_http_attach_clock() &&
-            (LastSyncStatus != clock_db->synchronized)) {
+            ((LastSyncStatus != clock_db->synchronized) ||
+             (!strsame (LastSyncSource, clock_db->name)))) {
             if (clock_db->synchronized)
                 houselog_event
                     ("CLOCK", houselog_host(),
@@ -549,6 +551,7 @@ static void hc_background (int fd, int mode) {
                 houselog_event
                     ("CLOCK", houselog_host(), "STATUS", "NOT SYNCHRONIZED");
             LastSyncStatus = clock_db->synchronized;
+            strtcpy (LastSyncSource, clock_db->name, sizeof (LastSyncSource));
     }
 
         LastActivityCheck = now;

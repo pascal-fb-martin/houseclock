@@ -167,8 +167,7 @@ void hc_clock_initialize (int argc, const char **argv) {
 }
 
 static void hc_clock_force (const struct timeval *source,
-                            const struct timeval *local,
-                            const char *name, int latency) {
+                            const struct timeval *local, int latency) {
 
     struct timeval now;
     struct timeval corrected = *source;
@@ -206,7 +205,6 @@ static void hc_clock_force (const struct timeval *source,
     }
     hc_clock_status_db->reference = corrected;
     hc_clock_status_db->synchronized = 1;
-    strtcpy (hc_clock_status_db->name, name, sizeof(hc_clock_status_db->name));
 }
 
 static void hc_clock_adjust (time_t drift) {
@@ -317,6 +315,12 @@ void hc_clock_synchronize(const struct timeval *source,
         }
     }
 
+    // Copy the name of the current time source, regardless of
+    // the synchronization status. The source may change but not
+    // the time: this server might be in sync with both the old
+    // and new source.
+    strtcpy (hc_clock_status_db->name, name, sizeof(hc_clock_status_db->name));
+
     if ((BestStratum == 0) || (stratum < BestStratum)) {
         BestStratum = stratum;
         neverSynchronized = 1; // At least, never at that quality level.
@@ -327,7 +331,7 @@ void hc_clock_synchronize(const struct timeval *source,
         if (clockShowDrift)
             printf ("Force immediate synchronization.\n");
         hc_clock_metrics_db[now%HC_CLOCK_METRICS_DEPTH].adjust += 1;
-        hc_clock_force (source, local, name, latency);
+        hc_clock_force (source, local, latency);
         hc_clock_start_learning(source);
         neverSynchronized = 0;
         return;
@@ -353,8 +357,6 @@ void hc_clock_synchronize(const struct timeval *source,
     if (absdrift < hc_clock_status_db->precision) {
         if (!hc_clock_status_db->synchronized) {
             DEBUG printf ("Clock is now synchronized.\n");
-            strtcpy (hc_clock_status_db->name,
-                     name, sizeof(hc_clock_status_db->name));
             hc_clock_status_db->synchronized = 1;
         }
     } else {
