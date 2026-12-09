@@ -436,8 +436,6 @@ static void hc_background (int fd, int mode) {
     static time_t LastParentCheck = 0;
     static time_t LastActivityCheck = 0;
     static time_t LastDriftCheck = 0;
-    static int    LastSyncStatus = 0;
-    static char   LastSyncSource[sizeof(clock_db->name)] = {0};
 
     time_t now = time(0);
 
@@ -536,23 +534,33 @@ static void hc_background (int fd, int mode) {
                             "STRATUM %d, DELTA %d %s", server->stratum, delta, unit);
             server->logged = 1;
         }
-        if (hc_http_attach_clock() &&
-            ((LastSyncStatus != clock_db->synchronized) ||
-             (!strsame (LastSyncSource, clock_db->name)))) {
-            if (clock_db->synchronized)
+
+        if (hc_http_attach_clock()) {
+
+            static int    LastSyncStatus = 0;
+            static char   LastSyncSource[sizeof(clock_db->name)] = {0};
+
+            if (!strsame (LastSyncSource, clock_db->name)) {
+                strtcpy (LastSyncSource,
+                         clock_db->name, sizeof (LastSyncSource));
+                LastSyncStatus = clock_db->synchronized; // May change too
                 houselog_event
-                    ("CLOCK", houselog_host(),
-                     "STATUS", "SYNCHRONIZED WITH %s", clock_db->name);
-            else if (clock_db->name[0])
-                houselog_event
-                    ("CLOCK", houselog_host(),
-                     "STATUS", "LOST SYNCHRONIZATION WITH %s", clock_db->name);
-            else
-                houselog_event
-                    ("CLOCK", houselog_host(), "STATUS", "NOT SYNCHRONIZED");
-            LastSyncStatus = clock_db->synchronized;
-            strtcpy (LastSyncSource, clock_db->name, sizeof (LastSyncSource));
-    }
+                    ("CLOCK", houselog_host(), "STATUS",
+                     "SELECT %s (%sSYNCHRONIZED)",
+                     LastSyncSource, LastSyncStatus?"":"NOT ");
+            } else if (LastSyncStatus != clock_db->synchronized) {
+                LastSyncStatus = clock_db->synchronized;
+                if (LastSyncStatus)
+                    houselog_event ("CLOCK", houselog_host(), "STATUS",
+                                    "SYNCHRONIZED WITH %s", LastSyncSource);
+                else if (LastSyncSource[0])
+                    houselog_event ("CLOCK", houselog_host(), "STATUS",
+                         "LOST SYNCHRONIZATION WITH %s", LastSyncSource);
+                else
+                    houselog_event ("CLOCK", houselog_host(),
+                                    "STATUS", "NOT SYNCHRONIZED");
+            }
+        }
 
         LastActivityCheck = now;
     }
