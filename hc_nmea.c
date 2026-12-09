@@ -618,10 +618,9 @@ int hc_nmea_process (const struct timeval *received,
                 if (gpsShowNmea) printf ("Synchronizing on date/time %s %s\n",
                                          hc_nmea_status_db->gpsdate,
                                          hc_nmea_status_db->gpstime);
-                if (gpsUseBurst)
-                   hc_clock_synchronize (&gmt, &bursttiming, gpsLatency, 1);
-                else
-                   hc_clock_synchronize (&gmt, &timing, gpsLatency, 1);
+                hc_clock_synchronize
+                    (&gmt,
+                     gpsUseBurst?&bursttiming:&timing, "GPS", gpsLatency, 1);
                 flags = 0;
             }
         }

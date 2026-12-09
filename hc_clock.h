@@ -25,7 +25,7 @@ const char *hc_clock_help (int level);
 void hc_clock_initialize   (int argc, const char **argv);
 void hc_clock_synchronize  (const struct timeval *source,
                             const struct timeval *local,
-                            int latency, int stratum);
+                            const char *name, int latency, int stratum);
 int  hc_clock_synchronized (void);
 void hc_clock_reference    (struct timeval *reference);
 int  hc_clock_dispersion   (void);
@@ -42,6 +42,7 @@ typedef struct {
     short precision;
     char  synchronized;
     char  count;
+    char  name[20]; // of the time source, typically "GPS" or server name
     int   accumulator;
     int   sampling;
 } hc_clock_status;

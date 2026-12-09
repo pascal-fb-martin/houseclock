@@ -436,6 +436,7 @@ static void hc_background (int fd, int mode) {
     static time_t LastParentCheck = 0;
     static time_t LastActivityCheck = 0;
     static time_t LastDriftCheck = 0;
+    static int    LastSyncStatus = 0;
 
     time_t now = time(0);
 
@@ -507,8 +508,8 @@ static void hc_background (int fd, int mode) {
             // Do not consider events that are empty or too old (risk of
             // race condition)
             //
-            if ((server->local.tv_sec < LastActivityCheck)
-                    || (server->local.tv_sec == 0)) continue;
+            if (server->stratum <= 0) continue;
+            if (server->local.tv_sec < LastActivityCheck) continue;
 
             // Do not consider events that were already detected.
             //
@@ -534,6 +535,22 @@ static void hc_background (int fd, int mode) {
                             "STRATUM %d, DELTA %d %s", server->stratum, delta, unit);
             server->logged = 1;
         }
+        if (hc_http_attach_clock() &&
+            (LastSyncStatus != clock_db->synchronized)) {
+            if (clock_db->synchronized)
+                houselog_event
+                    ("CLOCK", houselog_host(),
+                     "STATUS", "SYNCHRONIZED WITH %s", clock_db->name);
+            else if (clock_db->name[0])
+                houselog_event
+                    ("CLOCK", houselog_host(),
+                     "STATUS", "LOST SYNCHRONIZATION WITH %s", clock_db->name);
+            else
+                houselog_event
+                    ("CLOCK", houselog_host(), "STATUS", "NOT SYNCHRONIZED");
+            LastSyncStatus = clock_db->synchronized;
+    }
+
         LastActivityCheck = now;
     }
 
@@ -618,6 +635,7 @@ static void hc_background (int fd, int mode) {
             nmea_db->gpsconsumer = cursor;
         }
     }
+
     houseportal_background (now);
     houselog_background (now);
     housecapture_background (now);

@@ -41,7 +41,7 @@
  *
  * void hc_clock_synchronize(const struct timeval *source,
  *                           const struct timeval *local,
- *                           int latency, int stratum);
+ *                           const char *name, int latency, int stratum);
  *
  *    Called to synchronize the local time based on a source clock.
  *    The local time parameter represents an estimate of the exact moment
@@ -75,6 +75,8 @@
 
 #include <time.h>
 #include <errno.h>
+
+#include "echttp_libc.h"
 
 #include "houseclock.h"
 #include "hc_clock.h"
@@ -165,7 +167,8 @@ void hc_clock_initialize (int argc, const char **argv) {
 }
 
 static void hc_clock_force (const struct timeval *source,
-                            const struct timeval *local, int latency) {
+                            const struct timeval *local,
+                            const char *name, int latency) {
 
     struct timeval now;
     struct timeval corrected = *source;
@@ -203,6 +206,7 @@ static void hc_clock_force (const struct timeval *source,
     }
     hc_clock_status_db->reference = corrected;
     hc_clock_status_db->synchronized = 1;
+    strtcpy (hc_clock_status_db->name, name, sizeof(hc_clock_status_db->name));
 }
 
 static void hc_clock_adjust (time_t drift) {
@@ -242,7 +246,7 @@ static void hc_clock_cleanup_metrics (time_t now) {
 
 void hc_clock_synchronize(const struct timeval *source,
                           const struct timeval *local,
-                          int latency, int stratum) {
+                          const char *name, int latency, int stratum) {
 
     static int CallPeriod = 0;
     static int CallCount = 0;
@@ -323,7 +327,7 @@ void hc_clock_synchronize(const struct timeval *source,
         if (clockShowDrift)
             printf ("Force immediate synchronization.\n");
         hc_clock_metrics_db[now%HC_CLOCK_METRICS_DEPTH].adjust += 1;
-        hc_clock_force (source, local, latency);
+        hc_clock_force (source, local, name, latency);
         hc_clock_start_learning(source);
         neverSynchronized = 0;
         return;
@@ -347,8 +351,12 @@ void hc_clock_synchronize(const struct timeval *source,
     hc_clock_status_db->avgdrift = (int)drift;
 
     if (absdrift < hc_clock_status_db->precision) {
-        DEBUG printf ("Clock is synchronized.\n");
-        hc_clock_status_db->synchronized = 1;
+        if (!hc_clock_status_db->synchronized) {
+            DEBUG printf ("Clock is now synchronized.\n");
+            strtcpy (hc_clock_status_db->name,
+                     name, sizeof(hc_clock_status_db->name));
+            hc_clock_status_db->synchronized = 1;
+        }
     } else {
         // Source and local system time have drifted apart
         // by a small difference: adjust the time progressively.

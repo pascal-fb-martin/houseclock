@@ -390,10 +390,10 @@ static void hc_ntp_broadcastmsg (const ntpHeaderV3 *head,
     //
     hc_ntp_status_db->pool[sender].address = *source;
     hc_ntp_status_db->pool[sender].local = *receive;
-    hc_ntp_status_db->pool[sender].stratum = head->stratum;
     hc_ntp_get_timestamp
          (&(hc_ntp_status_db->pool[sender].origin), &(head->transmit));
     hc_ntp_status_db->pool[sender].logged = 0;
+    hc_ntp_status_db->pool[sender].stratum = head->stratum;
 
     // Elect a time source. Choose the lowest stratum available.
     //
@@ -435,8 +435,14 @@ static void hc_ntp_broadcastmsg (const ntpHeaderV3 *head,
         (!hc_ntp_switching_era (receive->tv_sec))) {
         struct hc_ntp_server *pool = hc_ntp_status_db->pool + sender;
         hc_ntp_status_db->stratum = pool->stratum + 1;
-        hc_clock_synchronize (&(pool->origin),
-                              receive, 0, hc_ntp_status_db->stratum);
+        hc_clock_synchronize (&(pool->origin), receive,
+                              pool->name, 0, hc_ntp_status_db->stratum);
+        if (pool->origin.tv_sec > pool->local.tv_sec) {
+            // Adjust the deadline according to the source's time, since
+            // this server is adopting the source's time and that the
+            // pre-synchronization local is now obsolete.
+            pool->local = pool->origin;
+        }
         if (hc_debug_enabled())
             printf ("Using time from NTP server %s\n", pool->name);
     }
