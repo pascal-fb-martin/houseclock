@@ -603,20 +603,28 @@ static void hc_background (int fd, int mode) {
     }
 
     if (hc_http_attach_nmea()) {
-        static int GpsTimeLock = 0;
+        // Report when the GPS time is lost and then re-acquired,
+        // but wait for a "confirmed" loss before any logging is done.
+        // This is done so because some cheap GPS receivers can lose
+        // the GPS position once in a while, with no impact to time
+        // synchronization.
+        static const long long AcceptableLoss = 1;
+        static long long GpsTimeLost = AcceptableLoss + 1; // Log on startup.
 
         if (nmea_db->fix && nmea_db->gpsdate[0] && nmea_db->gpstime[0]) {
-            if (!GpsTimeLock) {
+            if (GpsTimeLost > AcceptableLoss) {
                 houselog_event
-                    ("GPS", nmea_db->gpsdevice, "ACQUIRED", "CLOCK %s %s", nmea_db->gpsdate, nmea_db->gpstime);
-                GpsTimeLock = 1;
+                    ("GPS", nmea_db->gpsdevice, "ACQUIRED",
+                     "DATE %s TIME %s", nmea_db->gpsdate, nmea_db->gpstime);
             }
+            GpsTimeLost = 0;
         } else {
-            if (GpsTimeLock) {
-                houselog_event
-                    ("GPS", nmea_db->gpsdevice, "LOST", "CLOCK");
-                GpsTimeLock = 0;
+            // Log an event if the acceptable limit had already been reached,
+            // but do this only once: don't repeat the event ad nauseam.
+            if (GpsTimeLost == AcceptableLoss) {
+                houselog_event ("GPS", nmea_db->gpsdevice, "LOST", "CLOCK");
             }
+            GpsTimeLost += 1;
         }
 
         // Recover the captured NMEA data, if any.
